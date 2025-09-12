@@ -1,16 +1,26 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService);
+
+  app.connectMicroservice<MicroserviceOptions>({
+    transport: Transport.TCP,
+    options: {
+      host: '0.0.0.0',
+      port: 8876,
+    },
+  });
 
   const config = new DocumentBuilder()
     .setTitle('Employee API') // API 문서 제목
     .setDescription('사원 정보 관리 API') // 설명
     .setVersion('1.0') // 버전
-    .addTag('employees') // 태그 추가
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
@@ -18,10 +28,13 @@ async function bootstrap() {
 
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
 
-  await app.listen(3000, '0.0.0.0');
+  const port = configService.get<number>('PORT', 3300);
 
-  console.log('Employee 서비스 실행중 !! - http://localhost:3300');
-  console.log('Swagger - http://localhost:3300/api-docs');
+  await app.startAllMicroservices();
+  await app.listen(port, '0.0.0.0');
+
+  console.log(`Employee 서비스 실행중 !! - http://localhost:${port}`);
+  console.log(`Swagger - http://localhost:${port}/api-docs`);
 }
 
 bootstrap();
